@@ -37,6 +37,7 @@
     CheckCircle2,
   } from 'lucide-svelte';
   import type { Transaction } from '../lib/types';
+  import { readViewState, writeViewState } from '../lib/pageState';
 
   type TransactionModalMode = 'closed' | 'edit' | 'create';
   type CreateDefaults = { accountName?: string; currencyCode?: string; statement?: string };
@@ -47,7 +48,11 @@
   let reviewSearchQuery = $state('');
   let currentPage = $state(1);
   let reviewPage = $state(1);
-  let activeTab = $state<'accounts' | 'review' | 'view' | 'summary'>('accounts');
+  const REVIEW_TABS = ['accounts', 'review', 'view', 'summary'] as const;
+  let activeTab = $state<(typeof REVIEW_TABS)[number]>(
+    readViewState('review-tab', 'accounts', REVIEW_TABS)
+  );
+  $effect(() => writeViewState('review-tab', activeTab));
   let summaryStatement = $state('');
   let summaryAccount = $state('');
   let balances = $state<StatementBalances>(emptyStatementBalances());

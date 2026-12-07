@@ -37,7 +37,25 @@
     Eye
   } from 'lucide-svelte';
 
-  let currentTab = $state<'dashboard' | 'review' | 'transactions' | 'budget' | 'settings'>('dashboard');
+  const TABS = ['dashboard', 'review', 'transactions', 'budget', 'settings'] as const;
+  type Tab = (typeof TABS)[number];
+
+  // The page lives in the URL hash (#review), so a refresh reopens it and the
+  // browser's back button steps between pages.
+  function tabFromHash(): Tab {
+    const name = window.location.hash.replace(/^#\/?/, '');
+    return (TABS as readonly string[]).includes(name) ? (name as Tab) : 'dashboard';
+  }
+
+  let currentTab = $state<Tab>(tabFromHash());
+
+  $effect(() => {
+    const hash = `#${currentTab}`;
+    if (window.location.hash === hash) return;
+    // A bare URL just gets its hash filled in, without an extra back step.
+    if (window.location.hash) history.pushState(null, '', hash);
+    else history.replaceState(null, '', hash);
+  });
 
   const reviewEntryCount = $derived(
     financeStore.transactions.filter((transaction) =>
@@ -47,6 +65,14 @@
 
   onMount(() => {
     financeStore.loadData();
+
+    const syncFromHash = () => (currentTab = tabFromHash());
+    window.addEventListener('hashchange', syncFromHash);
+    window.addEventListener('popstate', syncFromHash);
+    return () => {
+      window.removeEventListener('hashchange', syncFromHash);
+      window.removeEventListener('popstate', syncFromHash);
+    };
   });
 </script>
 

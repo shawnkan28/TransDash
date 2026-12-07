@@ -19,6 +19,7 @@
   import { formatCurrency } from '../../lib/formatters';
   import { ChevronRight, ArrowLeft, Check, TriangleAlert, Save, Pencil, Trash2, Plus } from 'lucide-svelte';
   import type { Transaction } from '../../lib/types';
+  import { readViewState, writeViewState } from '../../lib/pageState';
 
   /**
    * One account at a time, start to finish: assign the statement to what is
@@ -56,8 +57,11 @@
     deletingId?: string | null;
   } = $props();
 
-  let selectedScopeId = $state<string | null>(null);
-  let targetStatement = $state('');
+  // Remembered across a refresh, so reconciling picks up where it left off.
+  let selectedScopeId = $state<string | null>(readViewState<string>('review-account', '') || null);
+  let targetStatement = $state(readViewState<string>('review-statement', ''));
+  $effect(() => writeViewState('review-account', selectedScopeId));
+  $effect(() => writeViewState('review-statement', targetStatement));
 
   const accountType = (name: string) =>
     resolveAccountType(name, financeStore.accounts, financeStore.transactions);
