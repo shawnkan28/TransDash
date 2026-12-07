@@ -60,6 +60,7 @@
   let showStatusDropdown = $state(false);
   const statusOptions = ['All Status', 'Income', 'Expense'];
   let statementFilter = $state('All Statements');
+  let accountFilter = $state('All Accounts');
   let affectCashFlowFilter = $state('');
 
   let startDate = $state('');
@@ -169,6 +170,13 @@
     return ['All Categories', ...Array.from(set).sort((a, b) => a.localeCompare(b))];
   });
 
+  const accountOptions = $derived.by(() => {
+    const set = new Set(
+      scopedTransactions.map((t) => t.accountName).filter(Boolean)
+    );
+    return ['All Accounts', ...Array.from(set).sort((a, b) => a.localeCompare(b))];
+  });
+
   const statementFilterOptions = $derived.by(() => {
     const set = new Set<string>();
     let hasUnassigned = false;
@@ -195,6 +203,10 @@
 
     if (categoryFilter !== 'All Categories') {
       result = result.filter((t) => t.category === categoryFilter);
+    }
+
+    if (accountFilter !== 'All Accounts') {
+      result = result.filter((t) => t.accountName === accountFilter);
     }
 
     if (statementFilter !== 'All Statements') {
@@ -241,7 +253,7 @@
       result = result.filter(
         (t) =>
           t.note.toLowerCase().includes(q) ||
-          t.id.toLowerCase().includes(q) ||
+          t.accountName.toLowerCase().includes(q) ||
           (t.tripName ?? '').toLowerCase().includes(q) ||
           matchesAmountSearch(searchQuery, displayAmount(t), t.value)
       );
@@ -281,6 +293,7 @@
     budgetNetEligible;
     affectCashFlowFilter;
     statementFilter;
+    accountFilter;
     currentPage = 1;
   });
 
@@ -288,6 +301,12 @@
   $effect(() => {
     if (!categoryOptions.includes(categoryFilter)) {
       categoryFilter = 'All Categories';
+    }
+  });
+
+  $effect(() => {
+    if (!accountOptions.includes(accountFilter)) {
+      accountFilter = 'All Accounts';
     }
   });
 
@@ -364,9 +383,9 @@
 <svelte:window onclick={handleOutsideClick} />
 
 <div class="bg-surface rounded-[20px] shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)] border border-gray-100 overflow-hidden h-full flex flex-col">
-  <div class="p-6 border-b border-gray-50 flex flex-col md:flex-row md:items-center justify-between gap-4">
-    <div class="flex items-center gap-3">
-      <h2 class="text-[17px] font-bold text-gray-900">
+  <div class="p-6 border-b border-gray-50 flex flex-col xl:flex-row xl:items-start justify-between gap-4">
+    <div class="flex shrink-0 flex-wrap items-center gap-3 xl:min-h-[38px]">
+      <h2 class="whitespace-nowrap text-[17px] font-bold text-gray-900">
         {title}{#if titleHighlight}{' '}- <span class="text-accent-600">{titleHighlight}</span>{/if}
       </h2>
       {#if editableTripName}
@@ -386,7 +405,7 @@
     </div>
     
     {#if showFilters}
-    <div class="flex items-center gap-3">
+    <div class="flex min-w-0 flex-wrap items-center gap-3 xl:justify-end">
       {#if editableTripName}
         <div class="flex items-center rounded-xl border border-gray-200 bg-surface p-0.5 text-sm font-semibold">
           {#each [{ id: 'all', label: 'All' }, { id: 'has', label: 'Has Trip' }, { id: 'none', label: 'No Trip' }] as option (option.id)}
@@ -403,7 +422,7 @@
           {/each}
         </div>
       {/if}
-      <div class="relative w-64">
+      <div class="relative w-full sm:w-64">
         <Search class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
         <input 
           type="text" 
@@ -417,7 +436,7 @@
       <div class="relative status-dropdown">
         <button 
           onclick={() => showStatusDropdown = !showStatusDropdown}
-          class="flex items-center gap-2 px-3 py-2 border border-gray-200 rounded-xl text-sm font-semibold text-gray-700 bg-surface hover:bg-gray-50 transition-colors">
+          class="flex items-center gap-2 whitespace-nowrap px-3 py-2 border border-gray-200 rounded-xl text-sm font-semibold text-gray-700 bg-surface hover:bg-gray-50 transition-colors">
           {statusFilter}
           <ChevronDown size={14} class="text-gray-400" />
         </button>
@@ -454,6 +473,14 @@
       />
 
       <SearchableDropdown
+        bind:value={accountFilter}
+        clearable={false}
+        options={accountOptions}
+        placeholder="Search accounts..."
+        class="w-44"
+      />
+
+      <SearchableDropdown
         bind:value={statementFilter}
         clearable={false}
         options={statementFilterOptions}
@@ -462,7 +489,7 @@
       />
 
       {#if showDateFilter}
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
         <input
           type="date"
           bind:value={startDate}
@@ -507,7 +534,7 @@
           </th>
           <th class="px-2 py-4 font-semibold">
             <div class="flex items-center gap-1.5">
-              Transaction ID
+              Account
             </div>
           </th>
           <th class="px-6 py-4 font-semibold">Notes</th>
@@ -547,8 +574,8 @@
             <td class="px-6 py-4">
               <input type="checkbox" disabled class="w-4 h-4 rounded border-gray-300 text-accent-500 focus:ring-accent-500 bg-surface opacity-50 cursor-not-allowed" />
             </td>
-            <td class="px-2 py-4 text-[13px] text-gray-400 font-semibold tracking-wide">
-              TXN-{tx.id.substring(0,8).toUpperCase()}
+            <td class="px-2 py-4 text-[13px] text-gray-600 font-semibold whitespace-nowrap">
+              {tx.accountName}
             </td>
             <td class="px-6 py-4">
               <span class="font-bold text-[14px] text-gray-900 group-hover:text-accent-600 transition-colors">{tx.note}</span>
