@@ -1,4 +1,7 @@
-FROM node:24-alpine AS builder
+# The build stage runs on the machine doing the build, not the target, so a
+# Pi image built on a PC compiles at native speed instead of under emulation.
+# dist/ is plain JavaScript, so it runs on any CPU.
+FROM --platform=$BUILDPLATFORM node:24-alpine AS builder
 
 WORKDIR /budgetapp
 
@@ -12,8 +15,11 @@ FROM node:24-alpine AS runner
 
 WORKDIR /budgetapp
 
-COPY --from=builder /budgetapp/package.json ./package.json
-COPY --from=builder /budgetapp/node_modules ./node_modules
+# node_modules is installed here, not copied from the builder: Vite's bundler
+# ships CPU-specific binaries, and `vite preview` loads them at startup, so
+# they must match the target (ARM on the Pi), not the build machine.
+COPY package.json package-lock.json ./
+RUN npm ci
 COPY --from=builder /budgetapp/dist ./dist
 COPY vite.*.ts ./
 COPY svelte.config.js ./
