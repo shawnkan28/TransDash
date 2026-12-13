@@ -143,12 +143,9 @@
     const nextQuery = (event.currentTarget as HTMLInputElement).value;
     query = nextQuery;
     updateMenuPosition();
+    // Typing only filters; nothing is chosen until an option is clicked or
+    // Enter is pressed, even when a single match is left.
     open = true;
-
-    const matches = computeFilteredOptions(nextQuery);
-    if (nextQuery.trim() && matches.length === 1) {
-      selectOption(matches[0]);
-    }
   }
 
   function handleSheetInput(event: Event) {
