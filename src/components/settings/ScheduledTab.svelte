@@ -4,10 +4,13 @@
   import { Plus, Trash2, Save } from 'lucide-svelte';
   import type { ScheduledTransaction } from '../../lib/types';
   import { generateScheduledTransactionId } from '../../lib/scheduledTransactions';
+  import { currencyOptionsFor, suggestedExchangeRate } from '../../lib/currency';
 
 // Cross-tab options come from the saved store rather than another tab's
   // in-progress edits, which is also why each tab can now stand alone.
   const categoryLabels = $derived(financeStore.categories.map((category) => category.label));
+
+  const currencyOptions = $derived(currencyOptionsFor(financeStore.transactions));
 
   const activeAccountNames = $derived(
     financeStore.accounts.filter((account) => !account.disabled).map((account) => account.name)
@@ -45,8 +48,9 @@
 
   function setScheduledCurrency(scheduled: ScheduledTransaction, code: string) {
     scheduled.currencyCode = code;
-    // Matches the Add Transaction sheet: JPY is entered at a ~100:1 rate.
-    scheduled.exchangeRate = code === 'JPY' ? 100 : 1;
+    // Same prefill as the Add Transaction sheet: the latest rate used for it.
+    const rate = Number.parseFloat(suggestedExchangeRate(code, financeStore.transactions));
+    scheduled.exchangeRate = Number.isFinite(rate) && rate > 0 ? rate : 1;
   }
 
   async function saveScheduledTransactions() {
@@ -214,17 +218,19 @@
                     oninput={(event) => (scheduled.value = Number((event.currentTarget as HTMLInputElement).value))}
                     class="w-24 rounded-lg border border-accent-200 px-2 py-1.5 text-sm text-gray-700 focus:outline-none focus:border-accent-400 focus:ring-1 focus:ring-accent-400 bg-surface"
                   />
-                  <div class="flex rounded-lg border border-accent-200 overflow-hidden text-xs font-semibold">
-                    {#each ['SGD', 'JPY'] as code (code)}
-                      <button
-                        type="button"
-                        onclick={() => setScheduledCurrency(scheduled, code)}
-                        class="px-2 py-1.5 transition-colors {scheduled.currencyCode === code ? 'bg-accent-600 text-white' : 'bg-surface text-gray-500 hover:bg-accent-50'}"
-                      >
-                        {code}
-                      </button>
+                  <select
+                    value={scheduled.currencyCode || 'SGD'}
+                    onchange={(event) => setScheduledCurrency(scheduled, (event.currentTarget as HTMLSelectElement).value)}
+                    aria-label="Currency"
+                    class="rounded-lg border border-accent-200 px-2 py-1.5 text-xs font-semibold text-gray-700 focus:outline-none focus:border-accent-400 focus:ring-1 focus:ring-accent-400 bg-surface"
+                  >
+                    {#if scheduled.currencyCode && !currencyOptions.includes(scheduled.currencyCode)}
+                      <option value={scheduled.currencyCode}>{scheduled.currencyCode}</option>
+                    {/if}
+                    {#each currencyOptions as code (code)}
+                      <option value={code}>{code}</option>
                     {/each}
-                  </div>
+                  </select>
                 </div>
               </td>
               <td class="px-4 py-3 align-top">

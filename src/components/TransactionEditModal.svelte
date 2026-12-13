@@ -1,5 +1,6 @@
 <script lang="ts">
   import { financeStore } from '../lib/store.svelte';
+  import { currencyOptionsFor, suggestedExchangeRate } from '../lib/currency';
   import { generateTransactionId } from '../lib/transactionId';
   import type { Transaction } from '../lib/types';
   import SearchableDropdown from './SearchableDropdown.svelte';
@@ -59,26 +60,11 @@
       .sort((a, b) => a.localeCompare(b))
   );
 
-  const currencyOptions = $derived.by(() => {
-    const codes = new Set(
-      financeStore.transactions.map((item) => item.currencyCode).filter(Boolean)
-    );
-    codes.add('SGD');
-    codes.add('JPY');
-    return [...codes].sort((a, b) => {
-      if (a === 'SGD') return -1;
-      if (b === 'SGD') return 1;
-      return a.localeCompare(b);
-    });
-  });
+  const currencyOptions = $derived(currencyOptionsFor(financeStore.transactions));
 
   function handleCurrencyChange(next: string) {
     currencyCode = next;
-    if (next === 'JPY') {
-      exchangeRateInput = '100';
-    } else if (next === 'SGD') {
-      exchangeRateInput = '1';
-    }
+    exchangeRateInput = suggestedExchangeRate(next, financeStore.transactions);
   }
 
   const selectedCategory = $derived(
@@ -295,21 +281,18 @@
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <span class="mb-1 block text-xs font-semibold text-gray-500">Currency</span>
-            <div class="flex rounded-xl border border-gray-200 p-1">
-              {#each currencyOptions as code (code)}
-                <button
-                  type="button"
-                  onclick={() => handleCurrencyChange(code)}
-                  class="flex-1 rounded-lg py-2 text-sm font-semibold transition-colors
-                         {currencyCode === code ? 'bg-accent-600 text-white' : 'text-gray-500 hover:bg-gray-50'}"
-                >
-                  {code}
-                </button>
-              {/each}
-            </div>
+            <SearchableDropdown
+              value={currencyCode}
+              options={currencyOptions}
+              clearable={false}
+              placeholder="Search currencies..."
+              onchange={handleCurrencyChange}
+            />
           </div>
           <div>
-            <label for="edit-rate" class="mb-1 block text-xs font-semibold text-gray-500">Exchange Rate</label>
+            <label for="edit-rate" class="mb-1 block text-xs font-semibold text-gray-500">
+              Exchange Rate{currencyCode === 'SGD' ? '' : ` (${currencyCode} per SGD)`}
+            </label>
             <input
               id="edit-rate"
               type="number"
