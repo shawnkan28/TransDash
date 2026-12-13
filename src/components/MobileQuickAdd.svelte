@@ -4,7 +4,8 @@
   import { focusOnMount } from '../lib/focus';
   import SearchableDropdown from './SearchableDropdown.svelte';
   import MobileCardPayment from './MobileCardPayment.svelte';
-  import { CreditCard, Plus, X } from 'lucide-svelte';
+  import MobileTransfer from './MobileTransfer.svelte';
+  import { ArrowLeftRight, Coins, CreditCard, Plus, X } from 'lucide-svelte';
   import type { QuickAddPreset } from '../lib/types';
   import { useBackButtonClose } from '../lib/backButtonClose.svelte';
   import { useBodyScrollLock } from '../lib/bodyScrollLock.svelte';
@@ -24,21 +25,23 @@
   let sheetTitle = $state('Add Transaction');
   let pickerOpen = $state(false);
   let paymentOpen = $state(false);
+  let transferMode = $state<'convert' | 'transfer' | null>(null);
 
   // A single history entry covers the whole add-transaction flow (picker ->
   // sheet), since `pickerOpen` and `open` can flip in the same tick when a
   // preset is picked — two independent back-button hooks would race on the
   // shared browser history and close the sheet right after it opens.
   useBackButtonClose(
-    () => open || pickerOpen || paymentOpen,
+    () => open || pickerOpen || paymentOpen || transferMode !== null,
     () => {
       open = false;
       pickerOpen = false;
       paymentOpen = false;
+      transferMode = null;
     }
   );
 
-  useBodyScrollLock(() => open || pickerOpen || paymentOpen);
+  useBodyScrollLock(() => open || pickerOpen || paymentOpen || transferMode !== null);
 
   const categoryOptions = $derived(
     financeStore.categories.map((item) => item.label).sort((a, b) => a.localeCompare(b))
@@ -101,6 +104,11 @@
   function openCardPayment() {
     pickerOpen = false;
     paymentOpen = true;
+  }
+
+  function openTransfer(mode: 'convert' | 'transfer') {
+    pickerOpen = false;
+    transferMode = mode;
   }
 
   function handleCurrencyChange(next: string) {
@@ -238,6 +246,30 @@
           </div>
           <CreditCard size={18} class="flex-shrink-0 text-accent-500" />
         </button>
+
+        <button
+          type="button"
+          onclick={() => openTransfer('convert')}
+          class="flex w-full items-center justify-between rounded-2xl border border-accent-100 bg-accent-50 px-4 py-3 text-left transition-colors active:bg-accent-100"
+        >
+          <div class="min-w-0">
+            <p class="font-semibold text-gray-900">Currency Conversion</p>
+            <p class="truncate text-xs text-gray-500">Enter both amounts; the rate is worked out</p>
+          </div>
+          <Coins size={18} class="flex-shrink-0 text-accent-500" />
+        </button>
+
+        <button
+          type="button"
+          onclick={() => openTransfer('transfer')}
+          class="flex w-full items-center justify-between rounded-2xl border border-accent-100 bg-accent-50 px-4 py-3 text-left transition-colors active:bg-accent-100"
+        >
+          <div class="min-w-0">
+            <p class="font-semibold text-gray-900">Transfer Between Accounts</p>
+            <p class="truncate text-xs text-gray-500">Move money from one of your accounts to another</p>
+          </div>
+          <ArrowLeftRight size={18} class="flex-shrink-0 text-accent-500" />
+        </button>
       </div>
     </div>
   </div>
@@ -245,6 +277,10 @@
 
 {#if paymentOpen}
   <MobileCardPayment onClose={() => (paymentOpen = false)} />
+{/if}
+
+{#if transferMode}
+  <MobileTransfer mode={transferMode} onClose={() => (transferMode = null)} />
 {/if}
 
 {#if open}
